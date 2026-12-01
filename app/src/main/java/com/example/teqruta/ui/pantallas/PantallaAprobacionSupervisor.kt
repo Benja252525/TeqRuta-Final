@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,6 +20,7 @@ import com.example.teqruta.datos.RepositorioTeqRuta
 import com.example.teqruta.modelo.EstadoTraslado
 import com.example.teqruta.ui.componentes.EtiquetaEstadoTraslado
 import com.example.teqruta.ui.componentes.IndicadorDesviacion
+import com.example.teqruta.util.RecursosNativos
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,6 +28,7 @@ fun PantallaAprobacionSupervisor(
     repositorio: RepositorioTeqRuta,
     alNavegarADetalleAuditoria: (String) -> Unit
 ) {
+    val contexto = LocalContext.current
     val traslados by repositorio.traslados.collectAsState()
     var pestanaSeleccionada by remember { mutableIntStateOf(0) } // 0: Pendientes, 1: Desviaciones, 2: Historial
 
@@ -59,17 +62,26 @@ fun PantallaAprobacionSupervisor(
         SecondaryTabRow(selectedTabIndex = pestanaSeleccionada) {
             Tab(
                 selected = pestanaSeleccionada == 0,
-                onClick = { pestanaSeleccionada = 0 },
+                onClick = {
+                    RecursosNativos.vibrarConfirmacion(contexto)
+                    pestanaSeleccionada = 0
+                },
                 text = { Text("Pendientes (${trasladosPendientes.size})") }
             )
             Tab(
                 selected = pestanaSeleccionada == 1,
-                onClick = { pestanaSeleccionada = 1 },
+                onClick = {
+                    RecursosNativos.vibrarConfirmacion(contexto)
+                    pestanaSeleccionada = 1
+                },
                 text = { Text("Desviaciones (${trasladosConDesviacion.size})") }
             )
             Tab(
                 selected = pestanaSeleccionada == 2,
-                onClick = { pestanaSeleccionada = 2 },
+                onClick = {
+                    RecursosNativos.vibrarConfirmacion(contexto)
+                    pestanaSeleccionada = 2
+                },
                 text = { Text("Historial (${traslados.size})") }
             )
         }
@@ -94,16 +106,20 @@ fun PantallaAprobacionSupervisor(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(trasladosMostrados) { traslado ->
-                    Card(
+                    ElevatedCard(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
+                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                        colors = CardDefaults.elevatedCardColors(
                             containerColor = if (traslado.esDesviacionCritica && traslado.estado == EstadoTraslado.PENDIENTE_APROBACION)
                                 Color(0xFFFFEBEE)
                             else
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                MaterialTheme.colorScheme.surface
                         ),
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { alNavegarADetalleAuditoria(traslado.id) }
+                        onClick = {
+                            RecursosNativos.vibrarConfirmacion(contexto)
+                            alNavegarADetalleAuditoria(traslado.id)
+                        }
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(
@@ -177,8 +193,12 @@ fun PantallaAprobacionSupervisor(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
                             ) {
-                                TextButton(
-                                    onClick = { alNavegarADetalleAuditoria(traslado.id) }
+                                Button(
+                                    onClick = {
+                                        RecursosNativos.vibrarConfirmacion(contexto)
+                                        alNavegarADetalleAuditoria(traslado.id)
+                                    },
+                                    shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.ManageSearch, contentDescription = null)
                                     Spacer(modifier = Modifier.width(4.dp))

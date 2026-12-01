@@ -1,5 +1,7 @@
 package com.example.teqruta.ui.componentes
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -9,10 +11,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -29,12 +32,31 @@ fun BarraSuperiorTeqRuta(
     puedeRetroceder: Boolean = false,
     alRetroceder: () -> Unit = {},
     estaEnLinea: Boolean,
+    estaSincronizando: Boolean = false,
     cantidadPendientesSincronizar: Int,
     usuarioActual: Usuario?,
     alAlternarModoConexion: () -> Unit,
     alSincronizar: () -> Unit,
     alCerrarSesion: () -> Unit
 ) {
+    // Animación suave de color según conectividad
+    val colorChipFondo by animateColorAsState(
+        targetValue = if (estaEnLinea) Color(0xFF2E7D32) else Color(0xFFC62828),
+        animationSpec = tween(durationMillis = 300),
+        label = "ColorChipConexion"
+    )
+
+    // Animación de rotación del icono de sincronización cuando está en progreso
+    val rotacionSync by rememberInfiniteTransition(label = "RotacionSync").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "AnguloRotacionSync"
+    )
+
     TopAppBar(
         title = {
             Column {
@@ -71,7 +93,7 @@ fun BarraSuperiorTeqRuta(
             }
         },
         actions = {
-            // Indicador / Botón de Conectividad (En línea vs Offline)
+            // Chip interactivo animado de Conectividad
             FilterChip(
                 selected = estaEnLinea,
                 onClick = alAlternarModoConexion,
@@ -90,17 +112,17 @@ fun BarraSuperiorTeqRuta(
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFF2E7D32),
+                    selectedContainerColor = colorChipFondo,
                     selectedLabelColor = Color.White,
                     selectedLeadingIconColor = Color.White,
-                    containerColor = Color(0xFFC62828),
+                    containerColor = colorChipFondo,
                     labelColor = Color.White,
                     iconColor = Color.White
                 ),
                 modifier = Modifier.padding(end = 4.dp)
             )
 
-            // Contador de sincronizaciones pendientes
+            // Contador de sincronizaciones pendientes con icono rotatorio animado
             BadgedBox(
                 badge = {
                     if (cantidadPendientesSincronizar > 0) {
@@ -118,6 +140,7 @@ fun BarraSuperiorTeqRuta(
                     Icon(
                         imageVector = Icons.Default.Sync,
                         contentDescription = "Sincronizar",
+                        modifier = if (estaSincronizando) Modifier.rotate(rotacionSync) else Modifier,
                         tint = if (cantidadPendientesSincronizar > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     )
                 }
@@ -140,9 +163,14 @@ fun BarraSuperiorTeqRuta(
 @Composable
 fun EtiquetaEstadoSincronizacion(estado: EstadoSincronizacion) {
     val estaSincronizado = estado == EstadoSincronizacion.SINCRONIZADO
+    val colorFondo by animateColorAsState(
+        targetValue = if (estaSincronizado) Color(0xFFE8F5E9) else Color(0xFFFFF3E0),
+        label = "ColorFondoSync"
+    )
+
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (estaSincronizado) Color(0xFFE8F5E9) else Color(0xFFFFF3E0),
+        color = colorFondo,
         modifier = Modifier.padding(vertical = 2.dp)
     ) {
         Row(
@@ -198,16 +226,22 @@ fun IndicadorDesviacion(
     val diferencia = distanciaDeclaradaKm - distanciaOficialKm
     val porcentaje = if (distanciaOficialKm > 0) (diferencia / distanciaOficialKm) * 100 else 0.0
 
-    val (color, mensaje) = when {
+    val (colorBase, mensaje) = when {
         porcentaje > 15.0 -> Color(0xFFD32F2F) to "Desviación Crítica (+${String.format("%.1f", porcentaje)}%)"
         porcentaje > 5.0 -> Color(0xFFF57C00) to "Desviación Moderada (+${String.format("%.1f", porcentaje)}%)"
         porcentaje < -5.0 -> Color(0xFF1976D2) to "Menor a oficial (${String.format("%.1f", porcentaje)}%)"
         else -> Color(0xFF388E3C) to "Conforme con oficial (±${String.format("%.1f", kotlin.math.abs(porcentaje))}%)"
     }
 
+    val colorAnimado by animateColorAsState(
+        targetValue = colorBase,
+        animationSpec = tween(300),
+        label = "ColorDesviacion"
+    )
+
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.12f),
+        color = colorAnimado.copy(alpha = 0.12f),
         modifier = modifier
     ) {
         Row(
@@ -218,12 +252,12 @@ fun IndicadorDesviacion(
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(color)
+                    .background(colorAnimado)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = mensaje,
-                color = color,
+                color = colorAnimado,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -240,9 +274,12 @@ fun TarjetaMetrica(
     colorIcono: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    ElevatedCard(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        ),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
         modifier = modifier
     ) {
         Row(

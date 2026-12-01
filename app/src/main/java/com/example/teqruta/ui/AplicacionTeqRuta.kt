@@ -1,5 +1,7 @@
 package com.example.teqruta.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
@@ -29,6 +31,7 @@ fun AplicacionTeqRuta(
 ) {
     val usuarioActual by repositorio.usuarioActual.collectAsState()
     val estaEnLinea by repositorio.estaEnLinea.collectAsState()
+    val estaSincronizando by repositorio.estaSincronizando.collectAsState()
     val traslados by repositorio.traslados.collectAsState()
 
     val cantidadPendientesSincronizar = traslados.count { it.estadoSincronizacion == EstadoSincronizacion.LOCAL_PENDIENTE }
@@ -93,6 +96,7 @@ fun AplicacionTeqRuta(
                     puedeRetroceder = puedeRetroceder,
                     alRetroceder = { retroceder() },
                     estaEnLinea = estaEnLinea,
+                    estaSincronizando = estaSincronizando,
                     cantidadPendientesSincronizar = cantidadPendientesSincronizar,
                     usuarioActual = usuarioActual,
                     alAlternarModoConexion = {
@@ -106,12 +110,19 @@ fun AplicacionTeqRuta(
                     alSincronizar = {
                         if (!estaEnLinea) {
                             alcanceCorrutina.launch {
-                                estadoSnackbar.showSnackbar("Sin conexión a internet. Active el modo en línea para sincronizar.")
+                                estadoSnackbar.showSnackbar("Modo fuera de línea. Los registros se mantienen seguros en la base de datos local SQLite.")
                             }
                         } else {
                             alcanceCorrutina.launch {
-                                val cant = repositorio.sincronizarTrasladosPendientes()
-                                estadoSnackbar.showSnackbar("Sincronización completa: $cant registro(s) actualizados.")
+                                val resultado = repositorio.sincronizarTrasladosApiRest()
+                                when (resultado) {
+                                    is com.example.teqruta.red.ResultadoApi.Exito -> {
+                                        estadoSnackbar.showSnackbar("Sincronización API REST exitosa: ${resultado.datos.cantidadSincronizados} registro(s) sincronizados con servidor TEQMED.")
+                                    }
+                                    is com.example.teqruta.red.ResultadoApi.Error -> {
+                                        estadoSnackbar.showSnackbar("API REST: ${resultado.mensaje}")
+                                    }
+                                }
                             }
                         }
                     },
@@ -142,110 +153,126 @@ fun AplicacionTeqRuta(
                 .fillMaxSize()
                 .padding(paddingInterior)
         ) {
-            when (val pantalla = pantallaActual) {
-                is Pantalla.Login -> {
-                    PantallaLogin(
-                        repositorio = repositorio,
-                        alIniciarSesionExitoso = { rol ->
-                            val destino = when (rol) {
-                                RolUsuario.TECNICO -> Pantalla.PanelTecnico
-                                RolUsuario.SUPERVISOR -> Pantalla.AprobacionSupervisor
-                                RolUsuario.FINANZAS -> Pantalla.ReporteRentabilidad
-                                RolUsuario.ADMINISTRADOR -> Pantalla.TarifasCombustible
+            AnimatedContent(
+                targetState = pantallaActual,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(220)) + slideIntoContainer(
+                        towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(220)
+                    )).togetherWith(
+                        fadeOut(animationSpec = tween(180)) + slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(180)
+                        )
+                    )
+                },
+                label = "TransicionDePantallas"
+            ) { pantalla ->
+                when (pantalla) {
+                    is Pantalla.Login -> {
+                        PantallaLogin(
+                            repositorio = repositorio,
+                            alIniciarSesionExitoso = { rol ->
+                                val destino = when (rol) {
+                                    RolUsuario.TECNICO -> Pantalla.PanelTecnico
+                                    RolUsuario.SUPERVISOR -> Pantalla.AprobacionSupervisor
+                                    RolUsuario.FINANZAS -> Pantalla.ReporteRentabilidad
+                                    RolUsuario.ADMINISTRADOR -> Pantalla.TarifasCombustible
+                                }
+                                reiniciarA(destino)
                             }
-                            reiniciarA(destino)
-                        }
-                    )
-                }
+                        )
+                    }
 
-                is Pantalla.PanelTecnico -> {
-                    PantallaPanelTecnico(
-                        repositorio = repositorio,
-                        alNavegarAIniciarTraslado = { navegarA(Pantalla.IniciarTraslado) },
-                        alNavegarAFinalizarTraslado = { id -> navegarA(Pantalla.FinalizarTraslado(id)) },
-                        alNavegarAHistorial = { navegarA(Pantalla.HistorialTraslados) },
-                        alNavegarASeleccionVehiculo = { navegarA(Pantalla.SeleccionVehiculo) }
-                    )
-                }
+                    is Pantalla.PanelTecnico -> {
+                        PantallaPanelTecnico(
+                            repositorio = repositorio,
+                            alNavegarAIniciarTraslado = { navegarA(Pantalla.IniciarTraslado) },
+                            alNavegarAFinalizarTraslado = { id -> navegarA(Pantalla.FinalizarTraslado(id)) },
+                            alNavegarAHistorial = { navegarA(Pantalla.HistorialTraslados) },
+                            alNavegarASeleccionVehiculo = { navegarA(Pantalla.SeleccionVehiculo) }
+                        )
+                    }
 
-                is Pantalla.SeleccionVehiculo -> {
-                    PantallaSeleccionVehiculo(
-                        repositorio = repositorio,
-                        alConfirmarVehiculo = {
-                            if (puedeRetroceder) retroceder() else reiniciarA(Pantalla.PanelTecnico)
-                        }
-                    )
-                }
+                    is Pantalla.SeleccionVehiculo -> {
+                        PantallaSeleccionVehiculo(
+                            repositorio = repositorio,
+                            alConfirmarVehiculo = {
+                                if (puedeRetroceder) retroceder() else reiniciarA(Pantalla.PanelTecnico)
+                            }
+                        )
+                    }
 
-                is Pantalla.IniciarTraslado -> {
-                    PantallaIniciarTraslado(
-                        repositorio = repositorio,
-                        alIniciarTrasladoExitoso = {
-                            reiniciarA(Pantalla.PanelTecnico)
-                        }
-                    )
-                }
+                    is Pantalla.IniciarTraslado -> {
+                        PantallaIniciarTraslado(
+                            repositorio = repositorio,
+                            alIniciarTrasladoExitoso = {
+                                reiniciarA(Pantalla.PanelTecnico)
+                            }
+                        )
+                    }
 
-                is Pantalla.FinalizarTraslado -> {
-                    PantallaFinalizarTraslado(
-                        idTraslado = pantalla.idTraslado,
-                        repositorio = repositorio,
-                        alFinalizarTrasladoExitoso = {
-                            reiniciarA(Pantalla.PanelTecnico)
-                        }
-                    )
-                }
+                    is Pantalla.FinalizarTraslado -> {
+                        PantallaFinalizarTraslado(
+                            idTraslado = pantalla.idTraslado,
+                            repositorio = repositorio,
+                            alFinalizarTrasladoExitoso = {
+                                reiniciarA(Pantalla.PanelTecnico)
+                            }
+                        )
+                    }
 
-                is Pantalla.HistorialTraslados -> {
-                    PantallaHistorialTraslados(
-                        repositorio = repositorio,
-                        alNavegarADetalleTraslado = { id ->
-                            navegarA(Pantalla.DetalleAuditoria(id))
-                        }
-                    )
-                }
+                    is Pantalla.HistorialTraslados -> {
+                        PantallaHistorialTraslados(
+                            repositorio = repositorio,
+                            alNavegarADetalleTraslado = { id ->
+                                navegarA(Pantalla.DetalleAuditoria(id))
+                            }
+                        )
+                    }
 
-                is Pantalla.AprobacionSupervisor -> {
-                    PantallaAprobacionSupervisor(
-                        repositorio = repositorio,
-                        alNavegarADetalleAuditoria = { id ->
-                            navegarA(Pantalla.DetalleAuditoria(id))
-                        }
-                    )
-                }
+                    is Pantalla.AprobacionSupervisor -> {
+                        PantallaAprobacionSupervisor(
+                            repositorio = repositorio,
+                            alNavegarADetalleAuditoria = { id ->
+                                navegarA(Pantalla.DetalleAuditoria(id))
+                            }
+                        )
+                    }
 
-                is Pantalla.DetalleAuditoria -> {
-                    PantallaDetalleAuditoria(
-                        idTraslado = pantalla.idTraslado,
-                        repositorio = repositorio,
-                        alFinalizarAuditoria = {
-                            retroceder()
-                        }
-                    )
-                }
+                    is Pantalla.DetalleAuditoria -> {
+                        PantallaDetalleAuditoria(
+                            idTraslado = pantalla.idTraslado,
+                            repositorio = repositorio,
+                            alFinalizarAuditoria = {
+                                retroceder()
+                            }
+                        )
+                    }
 
-                is Pantalla.ReporteRentabilidad -> {
-                    PantallaReporteRentabilidad(
-                        repositorio = repositorio
-                    )
-                }
+                    is Pantalla.ReporteRentabilidad -> {
+                        PantallaReporteRentabilidad(
+                            repositorio = repositorio
+                        )
+                    }
 
-                is Pantalla.TarifasCombustible -> {
-                    PantallaTarifasCombustible(
-                        repositorio = repositorio
-                    )
-                }
+                    is Pantalla.TarifasCombustible -> {
+                        PantallaTarifasCombustible(
+                            repositorio = repositorio
+                        )
+                    }
 
-                is Pantalla.GestionDestinos -> {
-                    PantallaGestionDestinos(
-                        repositorio = repositorio
-                    )
-                }
+                    is Pantalla.GestionDestinos -> {
+                        PantallaGestionDestinos(
+                            repositorio = repositorio
+                        )
+                    }
 
-                is Pantalla.GestionVehiculos -> {
-                    PantallaGestionVehiculos(
-                        repositorio = repositorio
-                    )
+                    is Pantalla.GestionVehiculos -> {
+                        PantallaGestionVehiculos(
+                            repositorio = repositorio
+                        )
+                    }
                 }
             }
         }

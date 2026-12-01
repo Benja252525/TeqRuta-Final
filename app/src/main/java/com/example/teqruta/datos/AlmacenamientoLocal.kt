@@ -55,6 +55,8 @@ class AlmacenamientoLocal(private val contexto: Context) {
                     put("fechaValidacionEpoch", t.fechaValidacionEpoch ?: JSONObject.NULL)
                     put("numeroComprobantePeaje", t.numeroComprobantePeaje ?: JSONObject.NULL)
                     put("motivoDesviacion", t.motivoDesviacion ?: JSONObject.NULL)
+                    put("fotoComprobanteUri", t.fotoComprobanteUri ?: JSONObject.NULL)
+                    put("coordenadasGps", t.coordenadasGps ?: JSONObject.NULL)
 
                     // Objeto Destino anidado
                     val objDest = JSONObject().apply {
@@ -171,7 +173,9 @@ class AlmacenamientoLocal(private val contexto: Context) {
                         validadoPor = if (o.isNull("validadoPor")) null else o.getString("validadoPor"),
                         fechaValidacionEpoch = if (o.isNull("fechaValidacionEpoch")) null else o.getLong("fechaValidacionEpoch"),
                         numeroComprobantePeaje = if (o.isNull("numeroComprobantePeaje")) null else o.getString("numeroComprobantePeaje"),
-                        motivoDesviacion = if (o.isNull("motivoDesviacion")) null else o.getString("motivoDesviacion")
+                        motivoDesviacion = if (o.isNull("motivoDesviacion")) null else o.getString("motivoDesviacion"),
+                        fotoComprobanteUri = if (o.isNull("fotoComprobanteUri")) null else o.getString("fotoComprobanteUri"),
+                        coordenadasGps = if (o.isNull("coordenadasGps")) null else o.getString("coordenadasGps")
                     )
                 )
             }

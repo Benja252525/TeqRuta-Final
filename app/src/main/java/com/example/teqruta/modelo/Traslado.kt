@@ -53,7 +53,9 @@ data class Traslado(
     val validadoPor: String? = null,
     val fechaValidacionEpoch: Long? = null,
     val numeroComprobantePeaje: String? = null,
-    val motivoDesviacion: String? = null
+    val motivoDesviacion: String? = null,
+    val fotoComprobanteUri: String? = null,
+    val coordenadasGps: String? = null
 ) {
     val diferenciaKm: Double
         get() = distanciaDeclaradaKm - distanciaOficialKm

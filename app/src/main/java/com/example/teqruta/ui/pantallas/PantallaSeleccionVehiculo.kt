@@ -1,5 +1,6 @@
 package com.example.teqruta.ui.pantallas
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,17 +14,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.teqruta.datos.RepositorioTeqRuta
 import com.example.teqruta.modelo.TipoVehiculo
+import com.example.teqruta.util.RecursosNativos
 
 @Composable
 fun PantallaSeleccionVehiculo(
     repositorio: RepositorioTeqRuta,
     alConfirmarVehiculo: () -> Unit
 ) {
+    val contexto = LocalContext.current
     val usuarioActual by repositorio.usuarioActual.collectAsState()
     val vehiculos by repositorio.vehiculos.collectAsState()
     var idVehiculoSeleccionado by remember {
@@ -52,13 +56,19 @@ fun PantallaSeleccionVehiculo(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(vehiculos) { vehiculo ->
+            items(vehiculos, key = { it.id }) { vehiculo ->
                 val estaSeleccionado = vehiculo.id == idVehiculoSeleccionado
-                Card(
+                val colorFondo by animateColorAsState(
+                    targetValue = if (estaSeleccionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    label = "ColorFondoVehiculo"
+                )
+
+                ElevatedCard(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (estaSeleccionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = colorFondo
                     ),
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (estaSeleccionado) 4.dp else 1.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { idVehiculoSeleccionado = vehiculo.id }
@@ -130,14 +140,15 @@ fun PantallaSeleccionVehiculo(
 
         Button(
             onClick = {
+                RecursosNativos.vibrarConfirmacion(contexto)
                 repositorio.asignarVehiculoAUsuario(idVehiculoSeleccionado)
                 alConfirmarVehiculo()
             },
             enabled = idVehiculoSeleccionado.isNotEmpty(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(52.dp)
         ) {
             Icon(Icons.Default.Check, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))

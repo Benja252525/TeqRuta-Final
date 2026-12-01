@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -17,6 +18,7 @@ import com.example.teqruta.modelo.EstadoTraslado
 import com.example.teqruta.ui.componentes.EtiquetaEstadoSincronizacion
 import com.example.teqruta.ui.componentes.EtiquetaEstadoTraslado
 import com.example.teqruta.ui.componentes.IndicadorDesviacion
+import com.example.teqruta.util.RecursosNativos
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,6 +26,7 @@ fun PantallaHistorialTraslados(
     repositorio: RepositorioTeqRuta,
     alNavegarADetalleTraslado: (String) -> Unit
 ) {
+    val contexto = LocalContext.current
     val usuarioActual by repositorio.usuarioActual.collectAsState()
     val traslados by repositorio.traslados.collectAsState()
 
@@ -56,17 +59,26 @@ fun PantallaHistorialTraslados(
         ) {
             FilterChip(
                 selected = filtroSeleccionado == null,
-                onClick = { filtroSeleccionado = null },
+                onClick = {
+                    RecursosNativos.vibrarConfirmacion(contexto)
+                    filtroSeleccionado = null
+                },
                 label = { Text("Todos (${misTraslados.size})", fontSize = 11.sp) }
             )
             FilterChip(
                 selected = filtroSeleccionado == EstadoTraslado.PENDIENTE_APROBACION,
-                onClick = { filtroSeleccionado = EstadoTraslado.PENDIENTE_APROBACION },
+                onClick = {
+                    RecursosNativos.vibrarConfirmacion(contexto)
+                    filtroSeleccionado = EstadoTraslado.PENDIENTE_APROBACION
+                },
                 label = { Text("Pendientes", fontSize = 11.sp) }
             )
             FilterChip(
                 selected = filtroSeleccionado == EstadoTraslado.APROBADO,
-                onClick = { filtroSeleccionado = EstadoTraslado.APROBADO },
+                onClick = {
+                    RecursosNativos.vibrarConfirmacion(contexto)
+                    filtroSeleccionado = EstadoTraslado.APROBADO
+                },
                 label = { Text("Aprobados", fontSize = 11.sp) }
             )
         }
@@ -91,11 +103,15 @@ fun PantallaHistorialTraslados(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(trasladosFiltrados) { traslado ->
-                    Card(
+                    ElevatedCard(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { alNavegarADetalleTraslado(traslado.id) }
+                        onClick = {
+                            RecursosNativos.vibrarConfirmacion(contexto)
+                            alNavegarADetalleTraslado(traslado.id)
+                        }
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(

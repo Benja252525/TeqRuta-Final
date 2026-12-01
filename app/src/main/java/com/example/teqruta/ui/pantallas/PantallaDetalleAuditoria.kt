@@ -1,5 +1,9 @@
 package com.example.teqruta.ui.pantallas
 
+import android.graphics.BitmapFactory
+import androidx.compose.animation.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,7 +14,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -18,6 +26,8 @@ import com.example.teqruta.datos.RepositorioTeqRuta
 import com.example.teqruta.ui.componentes.EtiquetaEstadoSincronizacion
 import com.example.teqruta.ui.componentes.EtiquetaEstadoTraslado
 import com.example.teqruta.ui.componentes.IndicadorDesviacion
+import com.example.teqruta.util.RecursosNativos
+import java.io.File
 
 @Composable
 fun PantallaDetalleAuditoria(
@@ -25,6 +35,7 @@ fun PantallaDetalleAuditoria(
     repositorio: RepositorioTeqRuta,
     alFinalizarAuditoria: () -> Unit
 ) {
+    val contexto = LocalContext.current
     val traslados by repositorio.traslados.collectAsState()
     val traslado = traslados.find { it.id == idTraslado }
 
@@ -37,6 +48,17 @@ fun PantallaDetalleAuditoria(
 
     var observacionesSupervisor by remember { mutableStateOf(traslado.observacionesSupervisor ?: "") }
     var mensajeAccion by remember { mutableStateOf<String?>(null) }
+    var mensajeErrorValidacion by remember { mutableStateOf<String?>(null) }
+
+    // Cargar foto capturada por la cámara (si existe)
+    val fotoBitmap = remember(traslado.fotoComprobanteUri) {
+        traslado.fotoComprobanteUri?.let { ruta ->
+            val archivo = File(ruta)
+            if (archivo.exists()) {
+                BitmapFactory.decodeFile(archivo.absolutePath)
+            } else null
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -68,9 +90,12 @@ fun PantallaDetalleAuditoria(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Comparativa de distancias
-        Card(
+        ElevatedCard(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -112,15 +137,32 @@ fun PantallaDetalleAuditoria(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 IndicadorDesviacion(distanciaDeclaradaKm = traslado.distanciaDeclaradaKm, distanciaOficialKm = traslado.distanciaOficialKm)
+
+                if (traslado.coordenadasGps != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Geolocalización GPS: ${traslado.coordenadasGps}",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // Desglose de costos centralizados
-        Card(
+        ElevatedCard(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -155,6 +197,13 @@ fun PantallaDetalleAuditoria(
                     Text("Gasto en Peajes declarado:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("$${String.format("%,.0f", traslado.gastoPeajes)} CLP", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
+                if (traslado.numeroComprobantePeaje != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("N° Comprobante Peaje:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(traslado.numeroComprobantePeaje, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
 
@@ -170,12 +219,49 @@ fun PantallaDetalleAuditoria(
             }
         }
 
+        // Respaldo fotográfico capturado por la cámara
+        if (fotoBitmap != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            ElevatedCard(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                ),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Comprobante Fotográfico Adjunto (Cámara):",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Image(
+                        bitmap = fotoBitmap.asImageBitmap(),
+                        contentDescription = "Foto comprobante peaje u odómetro",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Observaciones del Técnico
-        Card(
+        // Observaciones y justificaciones del Técnico
+        ElevatedCard(
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
@@ -186,10 +272,34 @@ fun PantallaDetalleAuditoria(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = if (traslado.observacionesTecnico.isNotBlank()) traslado.observacionesTecnico else "Sin observaciones registradas por el técnico.",
+                    text = if (traslado.observacionesTecnico.isNotBlank()) traslado.observacionesTecnico else "Sin observaciones generales registradas.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+
+                if (traslado.motivoDesviacion != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFFFF3E0),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "Motivo de la Desviación Declarado:",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = Color(0xFFE65100)
+                            )
+                            Text(
+                                text = traslado.motivoDesviacion,
+                                fontSize = 13.sp,
+                                color = Color(0xFFBF360C)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
                 EtiquetaEstadoSincronizacion(estado = traslado.estadoSincronizacion)
             }
         }
@@ -198,13 +308,33 @@ fun PantallaDetalleAuditoria(
 
         OutlinedTextField(
             value = observacionesSupervisor,
-            onValueChange = { observacionesSupervisor = it },
+            onValueChange = {
+                observacionesSupervisor = it
+                mensajeErrorValidacion = null
+            },
             label = { Text("Dictamen / Observaciones del Jefe de Servicio") },
             placeholder = { Text("Ej: Aprobado conforme desvío justificado por reparaciones viales...") },
+            isError = mensajeErrorValidacion != null,
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 4
         )
+
+        // Banner animado de error
+        AnimatedVisibility(
+            visible = mensajeErrorValidacion != null,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            mensajeErrorValidacion?.let { err ->
+                Text(
+                    text = err,
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp, start = 8.dp)
+                )
+            }
+        }
 
         if (traslado.validadoPor != null) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -234,11 +364,17 @@ fun PantallaDetalleAuditoria(
         ) {
             OutlinedButton(
                 onClick = {
+                    if (observacionesSupervisor.trim().isEmpty()) {
+                        mensajeErrorValidacion = "Para rechazar un traslado, debe fundamentar obligatoriamente la observación."
+                        RecursosNativos.vibrarAlerta(contexto)
+                        return@OutlinedButton
+                    }
+                    RecursosNativos.vibrarConfirmacion(contexto)
                     repositorio.rechazarTraslado(
                         idTraslado = traslado.id,
-                        observacionesSupervisor = observacionesSupervisor.ifBlank { "Rechazado por desviación sin justificación." }
+                        observacionesSupervisor = observacionesSupervisor
                     )
-                    mensajeAccion = "Traslado rechazado con observación."
+                    mensajeAccion = "Traslado rechazado con observación formal."
                     alFinalizarAuditoria()
                 },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -252,9 +388,10 @@ fun PantallaDetalleAuditoria(
 
             Button(
                 onClick = {
+                    RecursosNativos.vibrarConfirmacion(contexto)
                     repositorio.aprobarTraslado(
                         idTraslado = traslado.id,
-                        observacionesSupervisor = observacionesSupervisor.ifBlank { "Aprobado sin reparos." }
+                        observacionesSupervisor = observacionesSupervisor.ifBlank { "Aprobado conforme auditoría técnica." }
                     )
                     mensajeAccion = "Traslado aprobado correctamente."
                     alFinalizarAuditoria()

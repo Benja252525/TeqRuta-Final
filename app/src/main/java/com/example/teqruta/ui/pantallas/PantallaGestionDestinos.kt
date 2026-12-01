@@ -1,5 +1,6 @@
 package com.example.teqruta.ui.pantallas
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,18 +12,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.teqruta.datos.RepositorioTeqRuta
 import com.example.teqruta.modelo.Destino
+import com.example.teqruta.util.RecursosNativos
 import java.util.UUID
 
 @Composable
 fun PantallaGestionDestinos(
     repositorio: RepositorioTeqRuta
 ) {
+    val contexto = LocalContext.current
     val destinos by repositorio.destinos.collectAsState()
     var dialogoAbierto by remember { mutableStateOf(false) }
     var destinoParaEditar by remember { mutableStateOf<Destino?>(null) }
@@ -33,9 +37,11 @@ fun PantallaGestionDestinos(
     var tipo by remember { mutableStateOf("Hospital") }
     var distanciaOficial by remember { mutableStateOf("") }
     var peajeOficial by remember { mutableStateOf("") }
+    var errorFormulario by remember { mutableStateOf<String?>(null) }
 
     fun abrirDialogo(dest: Destino? = null) {
         destinoParaEditar = dest
+        errorFormulario = null
         if (dest != null) {
             nombre = dest.nombre
             ciudad = dest.ciudad
@@ -87,10 +93,11 @@ fun PantallaGestionDestinos(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(destinos) { dest ->
-                    Card(
+                items(destinos, key = { it.id }) { dest ->
+                    ElevatedCard(
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -133,7 +140,10 @@ fun PantallaGestionDestinos(
                             IconButton(onClick = { abrirDialogo(dest) }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Editar")
                             }
-                            IconButton(onClick = { repositorio.eliminarDestino(dest.id) }) {
+                            IconButton(onClick = {
+                                RecursosNativos.vibrarConfirmacion(contexto)
+                                repositorio.eliminarDestino(dest.id)
+                            }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar", tint = MaterialTheme.colorScheme.error)
                             }
                         }
@@ -156,15 +166,23 @@ fun PantallaGestionDestinos(
                 ) {
                     OutlinedTextField(
                         value = nombre,
-                        onValueChange = { nombre = it },
+                        onValueChange = {
+                            nombre = it
+                            errorFormulario = null
+                        },
                         label = { Text("Nombre de la Institución") },
+                        isError = errorFormulario != null && nombre.trim().isEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = ciudad,
-                        onValueChange = { ciudad = it },
+                        onValueChange = {
+                            ciudad = it
+                            errorFormulario = null
+                        },
                         label = { Text("Ciudad (ej. Concepción, Chillán)") },
+                        isError = errorFormulario != null && ciudad.trim().isEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -177,35 +195,66 @@ fun PantallaGestionDestinos(
                     )
                     OutlinedTextField(
                         value = distanciaOficial,
-                        onValueChange = { distanciaOficial = it },
+                        onValueChange = {
+                            distanciaOficial = it
+                            errorFormulario = null
+                        },
                         label = { Text("Distancia Oficial desde Sede (km)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = errorFormulario != null && (distanciaOficial.toDoubleOrNull() == null || (distanciaOficial.toDoubleOrNull() ?: 0.0) <= 0.0),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                     OutlinedTextField(
                         value = peajeOficial,
-                        onValueChange = { peajeOficial = it },
+                        onValueChange = {
+                            peajeOficial = it
+                            errorFormulario = null
+                        },
                         label = { Text("Peaje Oficial Estimado ($ CLP)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
+
+                    AnimatedVisibility(visible = errorFormulario != null) {
+                        errorFormulario?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        val dist = distanciaOficial.toDoubleOrNull() ?: 10.0
+                        if (nombre.trim().isEmpty()) {
+                            errorFormulario = "El nombre de la institución es obligatorio."
+                            RecursosNativos.vibrarAlerta(contexto)
+                            return@Button
+                        }
+                        if (ciudad.trim().isEmpty()) {
+                            errorFormulario = "La ciudad es obligatoria."
+                            RecursosNativos.vibrarAlerta(contexto)
+                            return@Button
+                        }
+                        val dist = distanciaOficial.toDoubleOrNull()
+                        if (dist == null || dist <= 0) {
+                            errorFormulario = "Ingrese una distancia oficial válida mayor a 0 km."
+                            RecursosNativos.vibrarAlerta(contexto)
+                            return@Button
+                        }
                         val tolls = peajeOficial.toDoubleOrNull() ?: 0.0
+
+                        RecursosNativos.vibrarConfirmacion(contexto)
+
                         if (destinoParaEditar == null) {
                             repositorio.agregarDestino(
                                 Destino(
                                     id = UUID.randomUUID().toString(),
-                                    nombre = nombre.ifBlank { "Nuevo Destino" },
+                                    nombre = nombre.trim(),
                                     tipoInstitucion = tipo,
-                                    ciudad = ciudad.ifBlank { "Concepción" },
-                                    direccion = direccion,
+                                    ciudad = ciudad.trim(),
+                                    direccion = direccion.trim(),
                                     distanciaOficialKmDesdeBase = dist,
                                     peajeOficialEstimadoIda = tolls
                                 )
@@ -213,9 +262,9 @@ fun PantallaGestionDestinos(
                         } else {
                             repositorio.actualizarDestino(
                                 destinoParaEditar!!.copy(
-                                    nombre = nombre,
-                                    ciudad = ciudad,
-                                    direccion = direccion,
+                                    nombre = nombre.trim(),
+                                    ciudad = ciudad.trim(),
+                                    direccion = direccion.trim(),
                                     tipoInstitucion = tipo,
                                     distanciaOficialKmDesdeBase = dist,
                                     peajeOficialEstimadoIda = tolls

@@ -1,5 +1,8 @@
 package com.example.teqruta.ui.pantallas
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -18,13 +22,17 @@ import com.example.teqruta.datos.RepositorioTeqRuta
 import com.example.teqruta.modelo.EstadoTraslado
 import com.example.teqruta.modelo.TipoVehiculo
 import com.example.teqruta.ui.componentes.TarjetaMetrica
+import com.example.teqruta.util.RecursosNativos
+import kotlinx.coroutines.launch
 
 @Composable
 fun PantallaReporteRentabilidad(
     repositorio: RepositorioTeqRuta
 ) {
+    val contexto = LocalContext.current
     val traslados by repositorio.traslados.collectAsState()
     val destinos by repositorio.destinos.collectAsState()
+    val alcanceCorrutina = rememberCoroutineScope()
 
     var mensajeExportacion by remember { mutableStateOf<String?>(null) }
 
@@ -85,9 +93,10 @@ fun PantallaReporteRentabilidad(
         Spacer(modifier = Modifier.height(12.dp))
 
         // Distribución por flota
-        Card(
+        ElevatedCard(
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
+            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -124,9 +133,10 @@ fun PantallaReporteRentabilidad(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(trasladosPorDestino) { (dest, cantidadVisitas, costoAcumulado) ->
-                Card(
+                ElevatedCard(
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
+                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -167,21 +177,46 @@ fun PantallaReporteRentabilidad(
             }
         }
 
-        if (mensajeExportacion != null) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = mensajeExportacion!!,
-                color = Color(0xFF2E7D32),
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
-            )
+        AnimatedVisibility(
+            visible = mensajeExportacion != null,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = mensajeExportacion ?: "",
+                        color = Color(0xFF2E7D32),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
             onClick = {
-                mensajeExportacion = "Reporte preparado para exportar a la intranet y ERP contable."
+                alcanceCorrutina.launch {
+                    RecursosNativos.vibrarConfirmacion(contexto)
+                    val res = repositorio.exportarReporteErpApiRest()
+                    mensajeExportacion = when (res) {
+                        is com.example.teqruta.red.ResultadoApi.Exito -> "Reporte auditado transmitido exitosamente a la API REST del ERP contable de TEQMED."
+                        is com.example.teqruta.red.ResultadoApi.Error -> "Almacenado localmente en SQLite para sincronizar: ${res.mensaje}"
+                    }
+                }
             },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
@@ -190,7 +225,7 @@ fun PantallaReporteRentabilidad(
         ) {
             Icon(Icons.Default.FileDownload, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Exportar Reporte para Facturación ERP", fontWeight = FontWeight.Bold)
+            Text("Exportar Reporte a API REST ERP", fontWeight = FontWeight.Bold)
         }
     }
 }
