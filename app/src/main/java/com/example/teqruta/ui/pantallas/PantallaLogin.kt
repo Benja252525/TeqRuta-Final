@@ -2,9 +2,9 @@ package com.example.teqruta.ui.pantallas
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,11 +21,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.teqruta.datos.DatosPrueba
 import com.example.teqruta.datos.RepositorioTeqRuta
 import com.example.teqruta.modelo.RolUsuario
+import com.example.teqruta.ui.componentes.InsigniaBento
+import com.example.teqruta.ui.componentes.TarjetaBento
+import com.example.teqruta.ui.componentes.TarjetaBentoHero
+import com.example.teqruta.ui.theme.*
 import com.example.teqruta.util.RecursosNativos
 
 @Composable
@@ -42,220 +47,243 @@ fun PantallaLogin(
     val usuarios = DatosPrueba.usuarios
     val usuarioSeleccionado = usuarios.find { it.id == idUsuarioSeleccionado } ?: usuarios[0]
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // 1. HERO BENTO DE MARCA TEQRUTA
+        TarjetaBentoHero(
+            coloresGradiente = listOf(AzulTeqmedOscuro, AzulTeqmedPrimario, TealBiomedico),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            // Logotipo de TEQMED
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.DirectionsCar,
-                    contentDescription = null,
-                    modifier = Modifier.size(44.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DirectionsCar,
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                        tint = Color.White
+                    )
+                }
+                InsigniaBento(
+                    texto = "TEQMED SpA · Biobío",
+                    colorFondo = Color.White.copy(alpha = 0.18f),
+                    colorTexto = Color.White,
+                    icono = Icons.Default.VerifiedUser
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = "TeqRuta",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White
             )
             Text(
-                text = "TEQMED SpA · Control de Traslados en Terreno",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = "Control y auditoría inteligente de traslados en terreno con modo offline (+8h) y API REST.",
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.88f),
+                lineHeight = 17.sp
             )
+        }
 
-            Spacer(modifier = Modifier.height(28.dp))
+        // 2. BENTO GRID DE SELECCIÓN DE PERFIL (2 COLUMNAS)
+        Text(
+            text = "Seleccione Perfil de Acceso",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
 
-            // Selector rápido de perfil
-            ElevatedCard(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
+        val filasUsuarios = usuarios.chunked(2)
+        filasUsuarios.forEach { fila ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Seleccione Perfil / Usuario de Prueba:",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                fila.forEach { usuario ->
+                    val estaSeleccionado = usuario.id == idUsuarioSeleccionado
+                    val colorFondo by animateColorAsState(
+                        targetValue = if (estaSeleccionado) AzulTeqmedSuave else MaterialTheme.colorScheme.surface,
+                        label = "FondoPerfilBento"
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    val colorBorde by animateColorAsState(
+                        targetValue = if (estaSeleccionado) AzulTeqmedPrimario else BordeTarjetaBento,
+                        label = "BordePerfilBento"
+                    )
+                    val iconoRol = when (usuario.rol) {
+                        RolUsuario.TECNICO -> Icons.Default.Build
+                        RolUsuario.SUPERVISOR -> Icons.Default.FactCheck
+                        RolUsuario.FINANZAS -> Icons.Default.Analytics
+                        RolUsuario.ADMINISTRADOR -> Icons.Default.AdminPanelSettings
+                    }
 
-                    usuarios.forEach { usuario ->
-                        val estaSeleccionado = usuario.id == idUsuarioSeleccionado
-                        val colorFondoCard by animateColorAsState(
-                            targetValue = if (estaSeleccionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            label = "ColorFondoUsuario"
-                        )
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colorFondoCard,
-                            tonalElevation = if (estaSeleccionado) 4.dp else 1.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .clickable {
-                                    idUsuarioSeleccionado = usuario.id
-                                    mensajeErrorClave = null
-                                }
+                    TarjetaBento(
+                        colorFondo = colorFondo,
+                        colorBorde = colorBorde,
+                        radioEsquina = 18.dp,
+                        onClick = {
+                            RecursosNativos.vibrarConfirmacion(contexto)
+                            idUsuarioSeleccionado = usuario.id
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
+                            Box(
                                 modifier = Modifier
-                                    .padding(12.dp)
-                                    .fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (estaSeleccionado) AzulTeqmedPrimario else MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
-                                RadioButton(
-                                    selected = estaSeleccionado,
-                                    onClick = {
-                                        idUsuarioSeleccionado = usuario.id
-                                        mensajeErrorClave = null
-                                    }
+                                Icon(
+                                    imageVector = iconoRol,
+                                    contentDescription = null,
+                                    tint = if (estaSeleccionado) Color.White else AzulTeqmedOscuro,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = usuario.nombre,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                    Text(
-                                        text = "${usuario.rol.nombreVisible} · ${usuario.correo}",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            }
+                            if (estaSeleccionado) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Seleccionado",
+                                    tint = AzulTeqmedPrimario,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = usuario.nombre,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = usuario.rol.nombreVisible,
+                            fontSize = 11.sp,
+                            color = if (estaSeleccionado) AzulTeqmedPrimario else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (estaSeleccionado) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
+                if (fila.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
+        // 3. TARJETA BENTO DE VALIDACIÓN PIN E INGRESO
+        TarjetaBento(
+            colorFondo = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Credenciales de ${usuarioSeleccionado.nombre}",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Campo de contraseña con validación en vivo
             OutlinedTextField(
                 value = clave,
                 onValueChange = {
                     clave = it
-                    if (it.length >= 4) {
-                        mensajeErrorClave = null
-                    }
+                    mensajeErrorClave = null
                 },
-                label = { Text("Contraseña / PIN de Terreno") },
+                label = { Text("PIN o Clave de Acceso") },
                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 isError = mensajeErrorClave != null,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
 
-            // Animación para el mensaje de error de validación
-            AnimatedVisibility(
-                visible = mensajeErrorClave != null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                mensajeErrorClave?.let { error ->
+            AnimatedVisibility(visible = mensajeErrorClave != null) {
+                mensajeErrorClave?.let { err ->
                     Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, top = 4.dp)
+                        text = err,
+                        color = RojoCritico,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(
                     checked = recordarDispositivo,
                     onCheckedChange = { recordarDispositivo = it }
                 )
                 Text(
-                    text = "Recordar sesión en este dispositivo (Modo Offline)",
-                    style = MaterialTheme.typography.bodySmall
+                    text = "Mantener sesión offline (autonomía 8 hrs)",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color(0xFFE8F5E9),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.OfflinePin,
-                        contentDescription = null,
-                        tint = Color(0xFF2E7D32),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Soporta hasta 8 horas sin cobertura. Los datos se respaldan de inmediato en el almacenamiento local.",
-                        fontSize = 11.sp,
-                        color = Color(0xFF1B5E20)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Button(
                 onClick = {
                     if (clave.trim().length < 4) {
-                        mensajeErrorClave = "El PIN o contraseña debe tener al menos 4 caracteres."
+                        mensajeErrorClave = "Ingrese un PIN válido (mínimo 4 dígitos)."
                         RecursosNativos.vibrarAlerta(contexto)
-                        return@Button
+                    } else {
+                        RecursosNativos.vibrarConfirmacion(contexto)
+                        repositorio.iniciarSesion(usuarioSeleccionado.id)
+                        alIniciarSesionExitoso(usuarioSeleccionado.rol)
                     }
-                    RecursosNativos.vibrarConfirmacion(contexto)
-                    repositorio.iniciarSesion(idUsuarioSeleccionado)
-                    alIniciarSesionExitoso(usuarioSeleccionado.rol)
                 },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AzulTeqmedPrimario),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp)
+                    .height(50.dp)
             ) {
                 Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Ingresar al Sistema", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Ingresar como ${usuarioSeleccionado.rol.nombreVisible}", fontWeight = FontWeight.Bold)
             }
         }
     }

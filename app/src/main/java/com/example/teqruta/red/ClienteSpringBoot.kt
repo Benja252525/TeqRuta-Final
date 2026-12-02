@@ -40,21 +40,34 @@ class ClienteSpringBoot(private val contexto: Context) {
 
     /**
      * Comprueba si el microservicio Spring Boot está activo y respondiendo (Health Check).
+     * Prueba automáticamente tanto la IP del emulador (10.0.2.2) como el túnel ADB (127.0.0.1).
      */
     suspend fun verificarSaludMicroservicio(): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val url = URL("$URL_BASE_SPRING_BOOT/actuator/health")
-            val conexion = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 3000
-                readTimeout = 3000
+        val candidatos = listOf(
+            URL_BASE_SPRING_BOOT,
+            "http://10.0.2.2:8080/api/v1",
+            "http://127.0.0.1:8080/api/v1"
+        ).distinct()
+
+        for (base in candidatos) {
+            try {
+                val url = URL("$base/actuator/health")
+                val conexion = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 2500
+                    readTimeout = 2500
+                }
+                val codigo = conexion.responseCode
+                conexion.disconnect()
+                if (codigo in 200..299) {
+                    URL_BASE_SPRING_BOOT = base
+                    return@withContext true
+                }
+            } catch (_: Exception) {
+                // Intentar siguiente dirección candidata
             }
-            val codigo = conexion.responseCode
-            conexion.disconnect()
-            codigo in 200..299
-        } catch (e: Exception) {
-            false
         }
+        false
     }
 
     /**

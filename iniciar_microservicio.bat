@@ -14,6 +14,11 @@ if not exist %JAVA_EXE% (
     set JAVA_EXE=java
 )
 
+set ADB_EXE="%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
+if exist %ADB_EXE% (
+    %ADB_EXE% reverse tcp:8080 tcp:8080 >nul 2>&1
+)
+
 echo Iniciando microservicio con Java Runtime...
 echo Archivo: backend-teqruta-springboot\src\main\java\cl\teqmed\teqruta\ServidorMicroservicioTeqRuta.java
 echo.

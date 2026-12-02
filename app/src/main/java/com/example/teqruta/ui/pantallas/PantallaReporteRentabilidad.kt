@@ -3,9 +3,11 @@ package com.example.teqruta.ui.pantallas
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -13,15 +15,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.teqruta.datos.RepositorioTeqRuta
 import com.example.teqruta.modelo.EstadoTraslado
 import com.example.teqruta.modelo.TipoVehiculo
-import com.example.teqruta.ui.componentes.TarjetaMetrica
+import com.example.teqruta.red.ResultadoApi
+import com.example.teqruta.ui.componentes.InsigniaBento
+import com.example.teqruta.ui.componentes.TarjetaBento
+import com.example.teqruta.ui.componentes.TarjetaBentoHero
+import com.example.teqruta.ui.theme.*
 import com.example.teqruta.util.RecursosNativos
 import kotlinx.coroutines.launch
 
@@ -36,17 +44,18 @@ fun PantallaReporteRentabilidad(
 
     var mensajeExportacion by remember { mutableStateOf<String?>(null) }
 
-    val trasladosCompletados = traslados.filter { it.estado == EstadoTraslado.APROBADO || it.estado == EstadoTraslado.PENDIENTE_APROBACION }
+    val trasladosCompletados = traslados.filter {
+        it.estado == EstadoTraslado.APROBADO || it.estado == EstadoTraslado.PENDIENTE_APROBACION
+    }
 
     val gastoTotal = trasladosCompletados.sumOf { it.costoTotalCalculado }
     val totalKm = trasladosCompletados.sumOf { it.distanciaDeclaradaKm }
     val costoMedioPorVisita = if (trasladosCompletados.isNotEmpty()) gastoTotal / trasladosCompletados.size else 0.0
 
-    // Desglose por tipo de vehículo
     val costoFlotaEmpresa = trasladosCompletados.filter { it.tipoVehiculo == TipoVehiculo.EMPRESA }.sumOf { it.costoTotalCalculado }
     val costoVehiculosParticulares = trasladosCompletados.filter { it.tipoVehiculo == TipoVehiculo.PARTICULAR }.sumOf { it.costoTotalCalculado }
+    val proporcionEmpresa = if (gastoTotal > 0) (costoFlotaEmpresa / gastoTotal).toFloat().coerceIn(0f, 1f) else 0.5f
 
-    // Agrupación por cliente / destino
     val trasladosPorDestino = destinos.map { dest ->
         val viajesDestino = trasladosCompletados.filter { it.destino.id == dest.id }
         val costoAcumulado = viajesDestino.sumOf { it.costoTotalCalculado }
@@ -56,119 +65,174 @@ fun PantallaReporteRentabilidad(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Costos y Rentabilidad por Contrato",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Información auditada de movilización para evaluación financiera y cobro a clientes.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TarjetaMetrica(
-                titulo = "Gasto Total Movilización",
-                valor = "$${String.format("%,.0f", gastoTotal)}",
-                subtitulo = "Combustible y peajes",
-                icono = Icons.Default.AttachMoney,
-                colorIcono = Color(0xFF2E7D32),
-                modifier = Modifier.weight(1f)
+        // 1. HERO FINANCIERO BENTO
+        TarjetaBentoHero(
+            coloresGradiente = listOf(Color(0xFF064E3B), EsmeraldaFinanzas, TealBiomedico),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                InsigniaBento(
+                    texto = "RENTABILIDAD ERP",
+                    colorFondo = Color.White.copy(alpha = 0.2f),
+                    colorTexto = Color.White,
+                    icono = Icons.Default.Analytics
+                )
+                InsigniaBento(
+                    texto = "${trasladosCompletados.size} visitas",
+                    colorFondo = Color.White.copy(alpha = 0.16f),
+                    colorTexto = Color.White
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Gasto Total Movilización Auditada",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 12.sp
             )
-            TarjetaMetrica(
-                titulo = "Costo Medio / Visita",
-                valor = "$${String.format("%,.0f", costoMedioPorVisita)}",
-                subtitulo = "${trasladosCompletados.size} visitas registradas",
-                icono = Icons.Default.Analytics,
-                colorIcono = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f)
+            Text(
+                text = "$${String.format("%,.0f", gastoTotal)} CLP",
+                color = Color.White,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "${String.format("%.1f", totalKm)} km totales recorridos · Región del Biobío",
+                color = Color.White.copy(alpha = 0.82f),
+                fontSize = 11.sp
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Distribución por flota
-        ElevatedCard(
-            shape = RoundedCornerShape(14.dp),
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-            colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            modifier = Modifier.fillMaxWidth()
+        // 2. FILA BENTO ASIMÉTRICA: COSTO MEDIO + DISTRIBUCIÓN DE FLOTA
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = "Distribución del Costo por Flota:",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
-                )
+            TarjetaBento(
+                colorFondo = AzulTeqmedSuave.copy(alpha = 0.7f),
+                colorBorde = AzulTeqmedPrimario.copy(alpha = 0.25f),
+                modifier = Modifier
+                    .weight(0.85f)
+                    .fillMaxHeight()
+            ) {
+                Text("Costo Medio", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "$${String.format("%,.0f", costoMedioPorVisita)}",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = AzulTeqmedOscuro
+                )
+                Text("CLP / visita", fontSize = 11.sp, color = AzulTeqmedPrimario, fontWeight = FontWeight.SemiBold)
+            }
+
+            TarjetaBento(
+                colorFondo = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .weight(1.15f)
+                    .fillMaxHeight()
+            ) {
+                Text("Distribución por Flota", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { proporcionEmpresa },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = AzulTeqmedPrimario,
+                    trackColor = TealBiomedico.copy(alpha = 0.35f)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Vehículos Empresa (TEQMED):", fontSize = 12.sp)
-                    Text("$${String.format("%,.0f", costoFlotaEmpresa)} CLP", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Empresa", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$${String.format("%,.0f", costoFlotaEmpresa)}", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Reembolso a Técnicos (Particulares):", fontSize = 12.sp)
-                    Text("$${String.format("%,.0f", costoVehiculosParticulares)} CLP", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("Particulares", fontSize = 11.sp, color = TealBiomedico)
+                    Text("$${String.format("%,.0f", costoVehiculosParticulares)}", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TealBiomedico)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
+        // 3. DETALLE POR INSTITUCIÓN DE SALUD
         Text(
-            text = "Detalle de Costos por Institución de Salud:",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            text = "Costos por Institución de Salud",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-
-        Spacer(modifier = Modifier.height(8.dp))
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(trasladosPorDestino) { (dest, cantidadVisitas, costoAcumulado) ->
-                ElevatedCard(
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = CardDefaults.elevatedCardElevation(defaultElevation = 1.dp),
-                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                TarjetaBento(
+                    colorFondo = MaterialTheme.colorScheme.surface,
+                    radioEsquina = 18.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = dest.nombre,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = "${dest.ciudad} · ${cantidadVisitas} visita(s) técnica(s)",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(AzulTeqmedSuave),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocalHospital,
+                                    contentDescription = null,
+                                    tint = AzulTeqmedPrimario,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = dest.nombre,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${dest.ciudad} · $cantidadVisitas visita(s)",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
 
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "$${String.format("%,.0f", costoAcumulado)} CLP",
-                                fontWeight = FontWeight.Bold,
+                                text = "$${String.format("%,.0f", costoAcumulado)}",
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp,
-                                color = Color(0xFF2E7D32)
+                                color = EsmeraldaFinanzas
                             )
                             Text(
-                                text = "Dist. base: ${dest.distanciaOficialKmDesdeBase} km",
-                                fontSize = 11.sp,
+                                text = "${dest.distanciaOficialKmDesdeBase} km base",
+                                fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -182,22 +246,17 @@ fun PantallaReporteRentabilidad(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp)
+            TarjetaBento(
+                colorFondo = EsmeraldaSuave,
+                colorBorde = EsmeraldaFinanzas.copy(alpha = 0.4f),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32), modifier = Modifier.size(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EsmeraldaFinanzas, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = mensajeExportacion ?: "",
-                        color = Color(0xFF2E7D32),
+                        color = Color(0xFF065F46),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp
                     )
@@ -205,25 +264,24 @@ fun PantallaReporteRentabilidad(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
         Button(
             onClick = {
                 alcanceCorrutina.launch {
                     RecursosNativos.vibrarConfirmacion(contexto)
                     val res = repositorio.exportarReporteErpApiRest()
                     mensajeExportacion = when (res) {
-                        is com.example.teqruta.red.ResultadoApi.Exito -> "Reporte auditado transmitido exitosamente a la API REST del ERP contable de TEQMED."
-                        is com.example.teqruta.red.ResultadoApi.Error -> "Almacenado localmente en SQLite para sincronizar: ${res.mensaje}"
+                        is ResultadoApi.Exito -> "Reporte auditado transmitido exitosamente a la API REST del ERP TEQMED."
+                        is ResultadoApi.Error -> "Resguardado en SQLite para envío posterior: ${res.mensaje}"
                     }
                 }
             },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AzulTeqmedOscuro),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(50.dp)
         ) {
-            Icon(Icons.Default.FileDownload, contentDescription = null)
+            Icon(Icons.Default.CloudUpload, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text("Exportar Reporte a API REST ERP", fontWeight = FontWeight.Bold)
         }

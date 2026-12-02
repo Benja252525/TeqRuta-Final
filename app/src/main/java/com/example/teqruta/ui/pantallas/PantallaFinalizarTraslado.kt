@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AltRoute
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -215,7 +217,7 @@ fun PantallaFinalizarTraslado(
                     },
                     label = { Text("Motivo de la Desviación (Obligatorio)") },
                     placeholder = { Text("Ej: Desvío por trabajos en Ruta del Itata, taco en peaje...") },
-                    leadingIcon = { Icon(Icons.Default.AltRoute, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.AltRoute, contentDescription = null) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                     isError = esDesviacionCritica && motivoDesviacion.trim().isEmpty()
@@ -243,7 +245,7 @@ fun PantallaFinalizarTraslado(
             value = numeroComprobante,
             onValueChange = { numeroComprobante = it },
             label = { Text("N° Boleta / Comprobante de Peaje (Opcional)") },
-            leadingIcon = { Icon(Icons.Default.ReceiptLong, contentDescription = null) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )

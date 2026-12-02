@@ -96,6 +96,7 @@ object RecursosNativos {
             } else {
                 @Suppress("DEPRECATION")
                 val vibrator = contexto.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                @Suppress("DEPRECATION")
                 vibrator?.vibrate(50)
             }
         } catch (e: Exception) {
@@ -117,6 +118,7 @@ object RecursosNativos {
             } else {
                 @Suppress("DEPRECATION")
                 val vibrator = contexto.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                @Suppress("DEPRECATION")
                 vibrator?.vibrate(patron, -1)
             }
         } catch (e: Exception) {
